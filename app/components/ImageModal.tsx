@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useDialog } from '@/app/components/useDialog'
 
 interface ImageModalProps {
   imageSrc: string
@@ -14,33 +15,31 @@ interface ImageModalProps {
 const ImageModal = ({ imageSrc, onClose, onNext, onPrev, currentIndex, totalImages }: ImageModalProps) => {
   const [imageLoaded, setImageLoaded] = useState(false)
 
+  const boxRef = useRef<HTMLDivElement>(null)
+  // scroll lock (html + body), focus in/out, Tab trap and Escape
+  useDialog(true, onClose, boxRef)
+
+  // Arrow keys move between photos (refs so the listener always calls the latest handlers)
+  const nav = useRef({ onNext, onPrev })
+  nav.current = { onNext, onPrev }
   useEffect(() => {
-    // Disable body scroll when modal is open
-    document.body.style.overflow = 'hidden'
-    
-    // Handle keyboard navigation
     const handleKeyPress = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        onClose()
-      } else if (event.key === 'ArrowRight' && onNext) {
-        onNext()
-      } else if (event.key === 'ArrowLeft' && onPrev) {
-        onPrev()
-      }
+      if (event.key === 'ArrowRight') nav.current.onNext?.()
+      else if (event.key === 'ArrowLeft') nav.current.onPrev?.()
     }
-    
     document.addEventListener('keydown', handleKeyPress)
-    
-    // Cleanup on unmount
-    return () => {
-      document.body.style.overflow = 'auto'
-      document.removeEventListener('keydown', handleKeyPress)
-    }
-  }, [onClose])
+    return () => document.removeEventListener('keydown', handleKeyPress)
+  }, [])
 
   return (
     <div
+      ref={boxRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label={totalImages && currentIndex !== undefined ? `Photo ${currentIndex + 1} of ${totalImages}` : 'Photo viewer'}
+      tabIndex={-1}
       style={{
+        outline: 'none',
         position: 'fixed',
         inset: 0,
         backgroundColor: 'rgba(0, 0, 0, 0.95)',
@@ -54,7 +53,9 @@ const ImageModal = ({ imageSrc, onClose, onNext, onPrev, currentIndex, totalImag
     >
       {/* Close Button */}
       <button
-        onClick={onClose}
+        type="button"
+        aria-label="Close photo viewer"
+        onClick={(e) => { e.stopPropagation(); onClose() }}
         className="image-modal-close-btn"
         style={{
           position: 'absolute',
@@ -95,6 +96,8 @@ const ImageModal = ({ imageSrc, onClose, onNext, onPrev, currentIndex, totalImag
         <>
           {/* Previous Button */}
           <button
+            type="button"
+            aria-label="Previous photo"
             onClick={(e) => {
               e.stopPropagation()
               onPrev()
@@ -135,6 +138,8 @@ const ImageModal = ({ imageSrc, onClose, onNext, onPrev, currentIndex, totalImag
 
           {/* Next Button */}
           <button
+            type="button"
+            aria-label="Next photo"
             onClick={(e) => {
               e.stopPropagation()
               onNext()
@@ -270,17 +275,18 @@ const ImageModal = ({ imageSrc, onClose, onNext, onPrev, currentIndex, totalImag
           bottom: '25px',
           left: '50%',
           transform: 'translateX(-50%)',
-          color: 'rgba(255, 255, 255, 0.8)',
-          fontSize: '14px',
+          color: 'rgba(151, 148, 148, 0.8)',
+          fontSize: '7px',
           textAlign: 'center',
           backgroundColor: 'rgba(0, 0, 0, 0.6)',
           backdropFilter: 'blur(10px)',
           padding: '8px 16px',
           borderRadius: '25px',
-          border: '1px solid rgba(255, 255, 255, 0.1)'
+          border: '1px solid rgba(255, 255, 255, 0.1)',
+          fontFamily: 'Arial, sans-serif'
         }}
       >
-Use arrow keys to navigate • Press ESC or click outside to close
+  Use arrow keys to navigate 
       </div>
       
       {/* CSS for loading spinner animation */}

@@ -1,11 +1,24 @@
 'use client'
 
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
+import Link from 'next/link'
 import ImageModal from '@/app/components/ImageModal'
+import AvailabilityCalendar from '@/app/components/AvailabilityCalendar'
+import { useContent } from '@/lib/useContent'
+import { phoneLinks, usePrimaryContact } from '@/lib/contactInfo'
+import { useDialog } from '@/app/components/useDialog'
+import { PlatformBadges } from '@/lib/platforms'
+import { kindLabel, stayKind, stayTypesOf } from '@/lib/propertyTypes'
+import { saveEnquiry, sendEnquiryEmail, validPhone, todayKey } from '@/lib/saveEnquiry'
+import { stayNights, NO_PHOTO } from '@/lib/stay'
+import { GUEST_OPTIONS, guestLabel } from '@/lib/guestOptions'
 
 interface PropertyDetailsProps {
   propertyId: string
 }
+
+// inline form messages (same look as the contact page's field errors)
+const errorText: React.CSSProperties = { color: '#dc2626', fontSize: '0.875rem', marginTop: '0.5rem', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }
 
 interface Property {
   id: string
@@ -17,348 +30,121 @@ interface Property {
   images: string[]
   description: string
   amenities: string[]
-  reviews: Array<{
-    name: string
-    rating: number
-    comment: string
-    date: string
-  }>
   faqs: Array<{
     question: string
     answer: string
   }>
 }
 
-const propertyData: { [key: string]: Property } = {
-  '1': {
-    id: '1',
-    title: '2 BHK Crystal Farmhouse in Noida Sector 135 with Pool - FVB 116',
-    location: 'Noida · Sector 135',
-    price: '₹16,000',
-    bedrooms: 2,
-    bathrooms: 3,
-    images: [
-      '/images/noida1.jpg',
-      '/King_Room61.jpg',
-      '/LivingRoom31.jpg',
-      '/SittingArea21.jpg',
-      '/Kitchen 2.JPG',
-      '/Pool WIth Water Front View .png',
-      '/WaterFountain1.jpg',
-      '/TVunit.JPG'
-    ],
-    description: '2 BHK Crystal Farmhouse in Noida Sector 135 with Pool offers a perfect mix of luxury and comfort. This beautifully designed farmhouse comes with spacious bedrooms, modern interiors, a private swimming pool, and a lush green lawn. Located in a secure gated community, it provides peace, privacy, and premium facilities for families and gatherings. With excellent connectivity via Noida Expressway, it is ideal for weekend getaways, parties, and long stays.',
-    amenities: [
-      'Private Swimming Pool',
-      'Lush Green Lawn',
-      'Modern Kitchen',
-      'Air Conditioning',
-      'WiFi',
-      'Parking',
-      'Security',
-      'Garden View',
-      'BBQ Area',
-      'Entertainment System'
-    ],
-    reviews: [
-      {
-        name: 'Dhruv Sharma',
-        rating: 5,
-        comment: 'Rooms were super clean, beds comfy, and the vibe felt like our own home. Excellent value.',
-        date: '2 weeks ago'
-      },
-      {
-        name: 'Rohan Anand',
-        rating: 5,
-        comment: "It's a wonderful place to stay with family. Nice ambience and greenery. Will definitely suggest this place to enjoy.",
-        date: '1 month ago'
-      }
-    ],
-    faqs: [
-      {
-        question: 'What is the check-in and check-out time?',
-        answer: 'Check-in: 2:00 PM, Check-out: 12:00 PM'
-      },
-      {
-        question: 'Is parking available?',
-        answer: 'Yes, free parking is available for guests.'
-      },
-      {
-        question: 'Are pets allowed?',
-        answer: 'Please contact the property owner for pet policy.'
-      },
-      {
-        question: 'Is the swimming pool private?',
-        answer: 'Yes, the swimming pool is private and exclusively for guests.'
-      }
-    ]
-  },
-  '2': {
-    id: '2',
-    title: '2 BHK Farmhouse Noida Sector 135 - FVB 101',
-    location: 'Noida · Sector 135',
-    price: '₹18,000',
-    bedrooms: 2,
-    bathrooms: 3,
-    images: [
-      '/images/noida2.jpg',
-      '/King_Room6.JPG',
-      '/Living Room 3.JPG',
-      '/Sitting Area 2.JPG',
-      '/Kitchen 3.JPG',
-      '/Pool WIth Water Front View  (1).png'
-    ],
-    description: 'A premium 2 BHK farmhouse with modern amenities and beautiful interiors. Perfect for family getaways and celebrations.',
-    amenities: ['Swimming Pool', 'Garden', 'Kitchen', 'AC', 'WiFi', 'Parking'],
-    reviews: [],
-    faqs: []
-  },
-  '3': {
-    id: '3',
-    title: '2 BHK Green Beauty Farmhouse Noida Sector 135 - FVB 103',
-    location: 'Noida · Sector 135',
-    price: '₹18,000',
-    bedrooms: 2,
-    bathrooms: 2,
-    images: [
-      '/images/noida3.jpg',
-      '/King_Room6 (1).jpg',
-      '/LivingRoom31.jpg',
-      '/SittingArea21.jpg'
-    ],
-    description: 'Green Beauty Farmhouse offers a serene environment with lush greenery and modern facilities.',
-    amenities: ['Garden View', 'Kitchen', 'AC', 'WiFi', 'Parking'],
-    reviews: [],
-    faqs: []
-  },
-  '4': {
-    id: '4',
-    title: '3 BHK Luxury Farmhouse Noida Sector 135 - FVB 104',
-    location: 'Noida · Sector 135',
-    price: '₹22,000',
-    bedrooms: 3,
-    bathrooms: 3,
-    images: [
-      '/images/noida1.jpg',
-      '/King_Room61.jpg',
-      '/LivingRoom31.jpg',
-      '/SittingArea21.jpg',
-      '/Kitchen 2.JPG',
-      '/Pool WIth Water Front View .png',
-      '/WaterFountain1.jpg',
-      '/TVunit.JPG'
-    ],
-    description: '3 BHK Luxury Farmhouse in Noida Sector 135 offers premium accommodations with spacious bedrooms, elegant interiors, and top-notch amenities. This farmhouse features a private swimming pool, beautifully landscaped gardens, and modern facilities perfect for large families, corporate events, and celebrations. The property combines luxury with comfort, providing an unforgettable experience.',
-    amenities: [
-      'Private Swimming Pool',
-      'Spacious Lawn',
-      'Modern Kitchen',
-      'Air Conditioning',
-      'High-Speed WiFi',
-      'Ample Parking',
-      '24/7 Security',
-      'Garden View',
-      'BBQ Area',
-      'Entertainment System',
-      'Dining Area'
-    ],
-    reviews: [
-      {
-        name: 'Priya Mehta',
-        rating: 5,
-        comment: 'Amazing property with excellent facilities. The pool area is fantastic and the staff is very accommodating. Perfect for celebrations.',
-        date: '1 week ago'
-      },
-      {
-        name: 'Rajesh Kumar',
-        rating: 5,
-        comment: 'Spacious and well-maintained property. Great for family gatherings and corporate events.',
-        date: '2 weeks ago'
-      }
-    ],
-    faqs: [
-      {
-        question: 'What is the maximum occupancy?',
-        answer: 'The property can accommodate up to 12 guests comfortably.'
-      },
-      {
-        question: 'Is catering service available?',
-        answer: 'Yes, we can arrange catering services upon request with advance notice.'
-      },
-      {
-        question: 'Can we organize events here?',
-        answer: 'Yes, the property is perfect for birthday parties, corporate events, and small celebrations.'
-      }
-    ]
-  },
-  '5': {
-    id: '5',
-    title: '2 BHK Premium Farmhouse with Garden - FVB 105',
-    location: 'Noida · Sector 135',
-    price: '₹20,000',
-    bedrooms: 2,
-    bathrooms: 2,
-    images: [
-      '/images/noida2.jpg',
-      '/King_Room6.JPG',
-      '/Living Room 3.JPG',
-      '/Sitting Area 2.JPG',
-      '/Kitchen 3.JPG',
-      '/Pool WIth Water Front View  (1).png'
-    ],
-    description: '2 BHK Premium Farmhouse with Garden offers a perfect blend of luxury and tranquility. Surrounded by lush greenery, this property features well-appointed bedrooms, modern amenities, and beautifully landscaped gardens. Ideal for romantic getaways, family vacations, and peaceful retreats away from city life.',
-    amenities: [
-      'Beautiful Garden',
-      'Swimming Pool',
-      'Modern Kitchen',
-      'Air Conditioning',
-      'WiFi',
-      'Parking',
-      'Security',
-      'Outdoor Seating',
-      'BBQ Area',
-      'Entertainment System'
-    ],
-    reviews: [
-      {
-        name: 'Amit Kumar',
-        rating: 5,
-        comment: 'Exceptional service and beautiful location. Great for family outings and corporate events. Highly recommended for weekend getaways.',
-        date: '3 days ago'
-      }
-    ],
-    faqs: [
-      {
-        question: 'Is the garden private?',
-        answer: 'Yes, the garden is private and exclusively for guests staying at the property.'
-      },
-      {
-        question: 'Can we have outdoor dining?',
-        answer: 'Yes, there is outdoor seating available for dining in the garden area.'
-      }
-    ]
-  },
-  '6': {
-    id: '6',
-    title: '4 BHK Grand Farmhouse with Pool & Lawn - FVB 106',
-    location: 'Noida · Sector 135',
-    price: '₹35,000',
-    bedrooms: 4,
-    bathrooms: 4,
-    images: [
-      '/images/noida3.jpg',
-      '/King_Room6 (1).jpg',
-      '/LivingRoom31.jpg',
-      '/SittingArea21.jpg',
-      '/Kitchen 2.JPG',
-      '/Pool WIth Water Front View .png',
-      '/WaterFountain1.jpg',
-      '/TVunit.JPG'
-    ],
-    description: '4 BHK Grand Farmhouse with Pool & Lawn is the epitome of luxury and grandeur. This expansive property features four spacious bedrooms, a large swimming pool, and extensive lawn areas perfect for large gatherings, weddings, and corporate events. With premium amenities and impeccable service, it offers an unparalleled experience.',
-    amenities: [
-      'Large Swimming Pool',
-      'Extensive Lawn Area',
-      'Premium Kitchen',
-      'Central Air Conditioning',
-      'High-Speed WiFi',
-      'Multiple Parking Spaces',
-      '24/7 Security',
-      'Garden Views',
-      'BBQ & Grilling Area',
-      'Entertainment Systems',
-      'Multiple Dining Areas',
-      'Event Space'
-    ],
-    reviews: [
-      {
-        name: 'Neha Singh',
-        rating: 5,
-        comment: 'Lovely farmhouse with all modern amenities. The kids enjoyed the pool and lawn area. Will definitely come back again.',
-        date: '5 days ago'
-      },
-      {
-        name: 'Vikram Joshi',
-        rating: 5,
-        comment: 'Perfect venue for our corporate retreat. Spacious, well-maintained, and excellent hospitality.',
-        date: '1 week ago'
-      }
-    ],
-    faqs: [
-      {
-        question: 'Is this suitable for large events?',
-        answer: 'Yes, this property can accommodate large groups and is perfect for weddings, corporate events, and celebrations.'
-      },
-      {
-        question: 'What is the maximum guest capacity?',
-        answer: 'The property can comfortably accommodate up to 20 guests with additional space for day visitors.'
-      },
-      {
-        question: 'Are there separate dining areas?',
-        answer: 'Yes, there are multiple dining areas including indoor and outdoor options.'
-      }
-    ]
-  },
-  '7': {
-    id: '7',
-    title: '3 BHK Executive Farmhouse with Modern Amenities - FVB 107',
-    location: 'Noida · Sector 135',
-    price: '₹25,000',
-    bedrooms: 3,
-    bathrooms: 3,
-    images: [
-      '/images/noida1.jpg',
-      '/King_Room61.jpg',
-      '/LivingRoom31.jpg',
-      '/SittingArea21.jpg',
-      '/Kitchen 2.JPG',
-      '/Pool WIth Water Front View .png'
-    ],
-    description: '3 BHK Executive Farmhouse with Modern Amenities is designed for discerning guests who appreciate luxury and convenience. This property features contemporary interiors, state-of-the-art amenities, and professional hospitality services. Perfect for executive retreats, family holidays, and upscale celebrations.',
-    amenities: [
-      'Executive Lounge',
-      'Swimming Pool',
-      'Modern Kitchen',
-      'Climate Control',
-      'High-Speed Internet',
-      'Secure Parking',
-      'Professional Security',
-      'Landscaped Gardens',
-      'Outdoor Entertainment',
-      'Smart TV Systems',
-      'Conference Facilities'
-    ],
-    reviews: [
-      {
-        name: 'Arjun Kapoor',
-        rating: 5,
-        comment: 'Excellent property for business meetings and executive retreats. Professional service and modern facilities.',
-        date: '2 days ago'
-      }
-    ],
-    faqs: [
-      {
-        question: 'Does it have conference facilities?',
-        answer: 'Yes, there are facilities suitable for small business meetings and presentations.'
-      },
-      {
-        question: 'Is professional catering available?',
-        answer: 'Yes, we can arrange professional catering services for business events.'
-      },
-      {
-        question: 'What makes this property executive-friendly?',
-        answer: 'The property features modern amenities, reliable internet, quiet environment, and professional services suitable for business travelers.'
-      }
-    ]
-  }
+// FAQ Item Component
+function FAQItem({ question, answer }: { question: string; answer: string }) {
+  const [isOpen, setIsOpen] = useState(false)
+
+  return (
+    <div style={{
+      border: '1px solid #e5e7eb',
+      borderRadius: '8px',
+      overflow: 'hidden',
+      transition: 'all 0.3s ease'
+    }}>
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen(!isOpen)}
+        style={{
+          width: '100%',
+          padding: '1rem 1.25rem',
+          background: isOpen ? '#f9fafb' : 'white',
+          border: 'none',
+          textAlign: 'left',
+          cursor: 'pointer',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          transition: 'all 0.3s ease',
+          fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+        }}
+        onMouseOver={(e) => {
+          if (!isOpen) {
+            e.currentTarget.style.background = '#f9fafb'
+          }
+        }}
+        onMouseOut={(e) => {
+          if (!isOpen) {
+            e.currentTarget.style.background = 'white'
+          }
+        }}
+      >
+        <span style={{
+          fontSize: '1rem',
+          fontWeight: '600',
+          color: '#1f2937',
+          flex: 1,
+          paddingRight: '1rem'
+        }}>
+          {question}
+        </span>
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          style={{
+            transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+            transition: 'transform 0.3s ease',
+            color: '#6b7280',
+            flexShrink: 0
+          }}
+        >
+          <path d="M6 9l6 6 6-6" />
+        </svg>
+      </button>
+      {isOpen && (
+        <div style={{
+          padding: '1rem 1.25rem',
+          background: '#f9fafb',
+          borderTop: '1px solid #e5e7eb',
+          fontSize: '0.95rem',
+          lineHeight: '1.6',
+          color: '#4b5563',
+          fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+          animation: 'fadeIn 0.3s ease'
+        }}>
+          {answer}
+        </div>
+      )}
+      <style jsx>{`
+        @keyframes fadeIn {
+          from {
+            opacity: 0;
+            transform: translateY(-10px);
+          }
+          to {
+            opacity: 1;
+            transform: translateY(0);
+          }
+        }
+      `}</style>
+    </div>
+  )
 }
 
 // Success Modal Component
 function SuccessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
-  const phoneNumbers = [
-    { number: '+91 7903962473', whatsapp: '917903962473' },
-    { number: '+91 9211255393', whatsapp: '919211255393' }
-  ]
+  const contact = useContent()?.contact
+  // Numbers come from Admin → "Send Us a Message"; rows without a usable number are skipped,
+  // and the main number is shown when the list is empty.
+  const primary = usePrimaryContact()
+  const rows = (contact?.phones ?? []).map(phoneLinks).filter(r => r.display)
+  const phoneNumbers = rows.length ? rows : [primary]
+
+  // dialog behaviour: page scroll locked, focus moved in / restored, Tab kept inside, Escape closes
+  const cardRef = React.useRef<HTMLDivElement>(null)
+  useDialog(isOpen, onClose, cardRef)
 
   // Auto-close after 10 seconds
   React.useEffect(() => {
@@ -370,6 +156,11 @@ function SuccessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
       return () => clearTimeout(timer)
     }
   }, [isOpen, onClose])
+
+  // An impatient double-click on "Send" must not land on the backdrop and dismiss this at once
+  const openedAt = React.useRef(0)
+  React.useEffect(() => { if (isOpen) openedAt.current = Date.now() }, [isOpen])
+  const backdropClose = () => { if (Date.now() - openedAt.current > 700) onClose() }
 
   if (!isOpen) return null
 
@@ -386,7 +177,7 @@ function SuccessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
       justifyContent: 'center',
       zIndex: 9999,
       padding: '1rem'
-    }} onClick={onClose}>
+    }} onClick={backdropClose}>
       <div style={{
         backgroundColor: 'white',
         borderRadius: '16px',
@@ -398,10 +189,13 @@ function SuccessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
         boxShadow: '0 20px 60px rgba(0, 0, 0, 0.3)',
         animation: 'slideIn 0.3s ease',
         position: 'relative',
-        margin: 'auto'
-      }} onClick={(e) => e.stopPropagation()}>
+        margin: 'auto',
+        outline: 'none'
+      }} onClick={(e) => e.stopPropagation()} ref={cardRef} role="dialog" aria-modal="true" aria-labelledby="success-modal-title" tabIndex={-1}>
         {/* Close Button Icon - Top Right */}
         <button
+          type="button"
+          aria-label="Close"
           onClick={onClose}
           style={{
             position: 'absolute',
@@ -442,7 +236,7 @@ function SuccessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
             width: '60px',
             height: '60px',
             borderRadius: '50%',
-            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+            background: 'linear-gradient(135deg, #2a5139 0%, #1f3d2b 100%)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -453,7 +247,7 @@ function SuccessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
         </div>
 
         {/* Success Message */}
-<h2 style={{
+<h2 id="success-modal-title" style={{
   textAlign: 'center',
   fontSize: '1.5rem',
   fontWeight: 'bold',
@@ -461,7 +255,7 @@ function SuccessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
   color: '#1a202c',
   marginBottom: '0.25rem'
 }}>
-  Message Sent Successfully!
+  {contact?.successTitle ?? 'Message Sent Successfully!'}
 </h2>
 
 <p style={{
@@ -472,7 +266,7 @@ function SuccessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
   fontFamily: 'Inter, Arial, sans-serif',
   marginBottom: '1.25rem'
 }}>
-  Thank you for contacting us! We'll get back to you soon.
+  {contact?.successMessage ?? "Thank you for contacting us! We'll get back to you soon."}
 </p>
 
 
@@ -492,6 +286,7 @@ function SuccessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
               background: '#f8fafc',
               borderRadius: '10px',
               border: '1px solid #e5e7eb',
+              flexWrap: 'wrap',
                 fontWeight: '300', // thin text
   fontFamily: 'Inter, Arial, sans-serif',
             }}>
@@ -510,19 +305,21 @@ function SuccessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
               }}>
                 📱
               </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
+              {/* number keeps the spare width; if the row wraps on a narrow phone the WhatsApp button fills its own line */}
+              <div style={{ flex: '999 0 auto' }}>
                 <p style={{
                   margin: 0,
                   fontSize: '0.875rem',
                   color: '#374151',
                   fontWeight: '600',
-                  wordBreak: 'break-word'
+                  whiteSpace: 'nowrap' // a phone number must never break in the middle
                 }}>
-                  {phone.number}
+                  {phone.display}
                 </p>
               </div>
-              <a
-                href={`https://wa.me/${phone.whatsapp}`}
+              {/* no WhatsApp button without a number (it would open a bare wa.me link) */}
+              {phone.whatsapp && <a
+                href={phone.whatsapp}
                 target="_blank"
                 rel="noopener noreferrer"
                 style={{
@@ -539,7 +336,7 @@ function SuccessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
                   transition: 'all 0.3s ease',
                   boxShadow: '0 4px 12px rgba(37, 211, 102, 0.3)',
                   whiteSpace: 'nowrap',
-                  flexShrink: 0
+                  flex: '1 0 auto'
                 }}
                 onMouseOver={(e) => {
                   e.currentTarget.style.transform = 'translateY(-2px)'
@@ -550,20 +347,21 @@ function SuccessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
                   e.currentTarget.style.boxShadow = '0 4px 12px rgba(37, 211, 102, 0.3)'
                 }}
               >
-                <span style={{ marginRight: '0.4rem', fontSize: '0.95rem' }}>💬</span>
+                <span aria-hidden="true" style={{ marginRight: '0.4rem', fontSize: '0.95rem' }}>💬</span>
                 WhatsApp
-              </a>
+              </a>}
             </div>
           ))}
         </div>
 
         {/* Close Button */}
         <button
+          type="button"
           onClick={onClose}
           style={{
             width: '100%',
             padding: '0.75rem 1.25rem',
-            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+            background: 'linear-gradient(135deg, #2a5139 0%, #1f3d2b 100%)',
             color: 'white',
             border: 'none',
             borderRadius: '8px',
@@ -574,7 +372,7 @@ function SuccessModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => voi
           }}
           onMouseOver={(e) => {
             e.currentTarget.style.transform = 'translateY(-2px)'
-            e.currentTarget.style.boxShadow = '0 8px 20px rgba(102, 126, 234, 0.4)'
+            e.currentTarget.style.boxShadow = '0 8px 20px rgba(31, 61, 43, 0.4)'
           }}
           onMouseOut={(e) => {
             e.currentTarget.style.transform = 'translateY(0)'
@@ -617,71 +415,129 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
     message: ''
   })
 
-  const property = propertyData[propertyId]
+  const content = useContent()
+  const contact = usePrimaryContact()
+  // "loaded" = real content arrived (an error body or half an object does not count)
+  const loaded = Array.isArray(content?.properties)
+  const found = loaded ? content?.properties?.find(p => p?.id === propertyId) : undefined
+  // Still nothing after 8 seconds (or something that is not content came back) → stop saying "Loading…"
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    if (loaded) return
+    const t = setTimeout(() => setSlow(true), 8000)
+    return () => clearTimeout(t)
+  }, [loaded])
+  const couldNotLoad = !loaded && (slow || !!content)
+  // Fallbacks so a half-filled property (no photos, no amenities…) still renders
+  // Memoised so the object identity is stable (an effect below depends on it)
+  const property = React.useMemo(() => found && {
+    ...found,
+    images: found.images?.length ? found.images : [NO_PHOTO],
+    noPhoto: !found.images?.length, // placeholder is shown whole (contain), not cropped
+    amenities: found.amenities ?? [],
+    faqs: found.faqs ?? [],
+    bookedDates: found.bookedDates ?? [],
+  }, [found])
 
-  if (!property) {
-    return (
-      <div style={{ padding: '2rem', textAlign: 'center' }}>
-        <h2>Property not found</h2>
-      </div>
-    )
-  }
+  // Enquiry form state: sending flag, per-field messages, and the "could not send" message
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const submitting = useRef(false) // blocks a second submit before React re-renders the disabled button
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const [sendFailed, setSendFailed] = useState(false)
+  const today = todayKey()
+  const nextDay = (k: string) => { const d = new Date(k + 'T00:00:00'); if (isNaN(d.getTime())) return today; d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+  // Same rule as the Gallery search: nights from check-in up to (not including) check-out.
+  // Booked nights only warn — this is an enquiry, the guest may still send it.
+  const bookedClash = property && inquiryForm.checkInDate && inquiryForm.checkOutDate > inquiryForm.checkInDate
+    ? stayNights(inquiryForm.checkInDate, inquiryForm.checkOutDate).filter(n => property.bookedDates.includes(n))
+    : []
+  const fmtDay = (k: string) => new Date(k + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
 
   // Set the selected property title when component loads or property changes
   useEffect(() => {
     if (property) {
-      setInquiryForm(prev => ({ ...prev, selectedProperty: property.title }))
+      setInquiryForm(prev => ({ ...prev, selectedProperty: property?.title }))
     }
   }, [property])
 
   const handleInquiryChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    setInquiryForm({ ...inquiryForm, [e.target.name]: e.target.value })
+    const { name, value } = e.target
+    setInquiryForm(prev => {
+      const next = { ...prev, [name]: value }
+      // a check-out that is no longer after the new check-in is cleared (same as the Gallery search)
+      if (name === 'checkInDate' && next.checkOutDate && next.checkOutDate <= value) next.checkOutDate = ''
+      return next
+    })
+    const key = ({ fullName: 'fullName', phoneNumber: 'phoneNumber', email: 'email', checkInDate: 'checkInDate', checkOutDate: 'checkOutDate' } as Record<string, string>)[name]
+    if (key && fieldErrors[key]) setFieldErrors(prev => ({ ...prev, [key]: '' }))
+    if (sendFailed) setSendFailed(false)
   }
 
   const handleInquirySubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    
-    try {
-      // Prepare form data for web3forms
-      const formDataToSend = new FormData()
-      formDataToSend.append('access_key', '505625ac-de77-4afc-8da0-3ebf5c632d45')
-      formDataToSend.append('selectedProperty', inquiryForm.selectedProperty)
-      formDataToSend.append('name', inquiryForm.fullName)
-      formDataToSend.append('phone', inquiryForm.phoneNumber)
-      formDataToSend.append('email', inquiryForm.email)
-      formDataToSend.append('numberOfGuests', inquiryForm.numberOfGuests)
-      formDataToSend.append('checkInDate', inquiryForm.checkInDate)
-      formDataToSend.append('checkOutDate', inquiryForm.checkOutDate)
-      formDataToSend.append('message', inquiryForm.message || 'No additional message')
+    if (submitting.current) return // already sending: ignore double / triple clicks
 
-      const response = await fetch('https://api.web3forms.com/submit', {
-        method: 'POST',
-        body: formDataToSend
-      })
-
-      const data = await response.json()
-
-      if (data.success) {
-        console.log('Form submitted successfully:', data)
-        setShowSuccessModal(true)
-        setInquiryForm(prev => ({ 
-          ...prev,
-          fullName: '', 
-          phoneNumber: '', 
-          email: '', 
-          numberOfGuests: '', 
-          checkInDate: '', 
-          checkOutDate: '', 
-          message: '' 
-        }))
-      } else {
-        console.error('Form submission failed:', data)
-        alert('Failed to send message. Please try again later.')
-      }
-    } catch (error) {
-      console.error('Error submitting form:', error)
-      alert('An error occurred. Please try again later.')
+    // Validate (inline messages, first invalid field gets focus)
+    const errs: Record<string, string> = {}
+    const name = inquiryForm.fullName.trim()
+    const email = inquiryForm.email.trim()
+    const phone = validPhone(inquiryForm.phoneNumber)
+    if (!name) errs.fullName = 'Please enter your name'
+    if (!inquiryForm.phoneNumber.trim()) errs.phoneNumber = 'Phone number is required'
+    else if (!phone) errs.phoneNumber = 'Phone number must be exactly 10 digits'
+    if (!email) errs.email = 'Email is required'
+    else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.email = 'Please enter a valid email address'
+    if (!inquiryForm.checkInDate) errs.checkInDate = 'Check-in date is required'
+    else if (inquiryForm.checkInDate < today) errs.checkInDate = 'Check-in date cannot be in the past'
+    if (!inquiryForm.checkOutDate) errs.checkOutDate = 'Check-out date is required'
+    else if (inquiryForm.checkInDate && inquiryForm.checkOutDate <= inquiryForm.checkInDate) errs.checkOutDate = 'Check-out date must be after check-in date'
+    setFieldErrors(errs)
+    const firstInvalid = ['fullName', 'phoneNumber', 'email', 'checkInDate', 'checkOutDate'].find(k => errs[k])
+    if (firstInvalid) {
+      const el = document.getElementById(`enquiry-${firstInvalid}`)
+      el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+      el?.focus({ preventScroll: true })
+      return
     }
+
+    submitting.current = true
+    setIsSubmitting(true)
+    setSendFailed(false)
+
+    // The enquiry is stored in the admin panel AND emailed (web3forms), both at once.
+    // It counts as sent when at least one of the two worked; the error shows only if both failed.
+    const [saved, emailed] = await Promise.all([
+      saveEnquiry({ source: 'property', propertyId, propertyTitle: inquiryForm.selectedProperty, name, phone: phone ?? '', email, guests: inquiryForm.numberOfGuests, checkIn: inquiryForm.checkInDate, checkOut: inquiryForm.checkOutDate, message: inquiryForm.message }),
+      sendEnquiryEmail({
+        selectedProperty: inquiryForm.selectedProperty,
+        name,
+        phone: phone ?? '',
+        email,
+        numberOfGuests: inquiryForm.numberOfGuests,
+        checkInDate: inquiryForm.checkInDate,
+        checkOutDate: inquiryForm.checkOutDate,
+        message: inquiryForm.message || 'No additional message',
+      }),
+    ])
+
+    if (saved || emailed) {
+      setShowSuccessModal(true)
+      setInquiryForm(prev => ({ 
+        ...prev,
+        fullName: '', 
+        phoneNumber: '', 
+        email: '', 
+        numberOfGuests: '', 
+        checkInDate: '', 
+        checkOutDate: '', 
+        message: '' 
+      }))
+    } else {
+      console.error('Enquiry could not be saved or emailed')
+      setSendFailed(true)
+    }
+    submitting.current = false
+    setIsSubmitting(false)
   }
 
   const openImageModal = (imageUrl: string, index: number) => {
@@ -694,19 +550,19 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
   }
 
   const nextImage = () => {
-    const nextIndex = (currentImageIndex + 1) % property.images.length
+    const nextIndex = (currentImageIndex + 1) % (property?.images ?? []).length
     setCurrentImageIndex(nextIndex)
-    setSelectedImage(property.images[nextIndex])
+    setSelectedImage((property?.images ?? [])[nextIndex])
   }
 
   const prevImage = () => {
-    const prevIndex = currentImageIndex === 0 ? property.images.length - 1 : currentImageIndex - 1
+    const prevIndex = currentImageIndex === 0 ? (property?.images ?? []).length - 1 : currentImageIndex - 1
     setCurrentImageIndex(prevIndex)
-    setSelectedImage(property.images[prevIndex])
+    setSelectedImage((property?.images ?? [])[prevIndex])
   }
 
   const nextGridImage = () => {
-    const maxIndex = Math.max(0, property.images.length - 4)
+    const maxIndex = Math.max(0, (property?.images ?? []).length - 4)
     setGridCurrentIndex(prev => Math.min(prev + 1, maxIndex))
   }
 
@@ -715,27 +571,80 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
   }
 
   const getGridImages = () => {
-    return property.images.slice(gridCurrentIndex, gridCurrentIndex + 4)
+    return (property?.images ?? []).slice(gridCurrentIndex, gridCurrentIndex + 4)
+  }
+
+  if (!property) {
+    const box: React.CSSProperties = { maxWidth: '520px', margin: '0 auto', padding: '4rem 1.25rem', textAlign: 'center', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', color: '#374151' }
+    const btn: React.CSSProperties = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', minHeight: '44px', padding: '0 1.25rem', borderRadius: '8px', fontSize: '0.95rem', fontWeight: 600, textDecoration: 'none', cursor: 'pointer', border: '1px solid #111111', background: 'transparent', color: '#111111', fontFamily: 'inherit' }
+    // 1) content loaded, but this property is not in it
+    if (loaded) {
+      return (
+        <div style={box}>
+          <h2 style={{ fontSize: '1.5rem', fontWeight: 700, color: '#1f2937', marginBottom: '0.5rem' }}>Property not found</h2>
+          <p style={{ margin: '0 0 1.5rem', lineHeight: 1.6 }}>This stay is no longer listed. Have a look at our other properties.</p>
+          <Link href="/" style={btn}>See all properties</Link>
+        </div>
+      )
+    }
+    // 2) content could not be loaded
+    if (couldNotLoad) {
+      return (
+        <div style={box} role="alert">
+          <h2 style={{ fontSize: '1.5rem', fontWeight: 700, color: '#1f2937', marginBottom: '0.5rem' }}>We couldn&apos;t load this right now</h2>
+          <p style={{ margin: '0 0 1.5rem', lineHeight: 1.6 }}>Please check your connection and try again. You can also call or WhatsApp us and we will share the details.</p>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', justifyContent: 'center' }}>
+            <button type="button" onClick={() => window.location.reload()} style={{ ...btn, background: '#111111', color: 'white' }}>Retry</button>
+            <a href={`tel:${contact.tel}`} style={btn}>Call {contact.display}</a>
+            <a href={contact.whatsapp} target="_blank" rel="noopener noreferrer" style={{ ...btn, borderColor: '#15803d', color: '#15803d' }}>WhatsApp</a>
+          </div>
+        </div>
+      )
+    }
+    // 3) still loading
+    return (
+      <div style={{ padding: '2rem', textAlign: 'center' }} role="status">
+        <h2>Loading…</h2>
+      </div>
+    )
   }
 
   return (
     <div style={{ maxWidth: '1400px', margin: '0 auto', padding: '0 0.5rem', paddingTop: '0' }}>
+      {/* Farm House details screen Header */}
 
+      {/* <div style={{
+        textAlign: 'center',
+        marginBottom: '2rem',
+        paddingTop: '2rem'
+      }}>
+        <h2 style={{
+          fontSize: 'clamp(1.75rem, 4vw, 2.5rem)',
+          fontWeight: '600',
+          color: '#111827',
+          fontFamily: 'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+        }}>
+          Farm House details screen
+        </h2>
+      </div> */}
 
       {/* Back Button */}
-      <div style={{ marginBottom: '1rem', marginTop: '0', paddingTop: '2rem' }}>
-        <button
-          onClick={() => window.history.back()}
+      
+      <div style={{ marginBottom: '1rem', marginTop: '0', paddingTop: '1rem' }}>
+        {/* a real link (not history.back): opened from a shared link it must stay on this site */}
+        <Link className="pd-back"
+          href="/"
           style={{
-            display: 'flex',
+            display: 'inline-flex',
+            textDecoration: 'none',
             alignItems: 'center',
-            gap: '0.5rem',
+            gap: '0.3rem',
             background: 'transparent',
-            border: '2px solid #111111',
-            borderRadius: '8px',
-            padding: '0.75rem 1.5rem',
+            border: '1px solid #111111',
+            borderRadius: '6px',
+            padding: '0.4rem 0.8rem',
             color: '#111111',
-            fontSize: '1rem',
+            fontSize: '0.75rem',
             fontWeight: '500',
             cursor: 'pointer',
             transition: 'all 0.3s ease',
@@ -753,8 +662,9 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
           }}
         >
           <svg
-            width="20"
-            height="20"
+            aria-hidden="true"
+            width="12"
+            height="8"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -765,9 +675,176 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
             <path d="M19 12H5M12 19l-7-7 7-7"/>
           </svg>
           Back to Properties
-        </button>
+        </Link>
 
       
+      </div>
+
+      {/* Property Header Section */}
+      <div style={{ marginBottom: '2rem' }}>
+        {/* Property Title */}
+        <h1 style={{
+          fontSize: 'clamp(1.5rem, 4vw, 2rem)',
+          fontWeight: '700',
+          color: '#1f2937',
+          marginBottom: '0.75rem',
+          fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif',
+          lineHeight: '1.2'
+        }}>
+          {property.title}{(() => { const k = stayTypesOf(content?.stayTypes)[stayKind(property)]; return k.showTag && (k.icon || k.one) ? <span style={{ display: 'inline-block', marginLeft: '0.45em', padding: '0.12em 0.6em', fontSize: '0.72em', fontWeight: 600, lineHeight: 1.5, color: k.color, background: k.soft, border: `1px solid ${k.color}33`, borderRadius: 999, whiteSpace: 'nowrap', verticalAlign: '0.12em' }}>{k.icon}{k.icon && k.one ? ' ' : ''}{k.one}</span> : null })()}
+        </h1>
+
+        {/* Location */}
+        <div style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.5rem',
+          marginBottom: '1.5rem',
+          color: '#6b7280',
+          fontSize: '0.95rem',
+          fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+        }}>
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+            <circle cx="12" cy="10" r="3"></circle>
+          </svg>
+          {property.location}
+        </div>
+
+        <PlatformBadges property={property} title={property.title} style={{ marginBottom: '1rem' }} />
+
+        {/* Feature Tags */}
+        <div style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: '0.75rem',
+          alignItems: 'center'
+        }}>
+          {/* Farmhouse Tag */}
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            padding: '0.5rem 1rem',
+            background: '#f3f4f6',
+            borderRadius: '8px',
+            fontSize: '0.875rem',
+            color: '#374151',
+            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+          }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+              <polyline points="9 22 9 12 15 12 15 22"></polyline>
+            </svg>
+            {kindLabel(property, content?.stayTypes)}
+          </div>
+
+          {/* Bedrooms Tag */}
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            padding: '0.5rem 1rem',
+            background: '#f3f4f6',
+            borderRadius: '8px',
+            fontSize: '0.875rem',
+            color: '#374151',
+            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+          }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="9" y1="3" x2="9" y2="21"></line>
+            </svg>
+            {property.bedrooms} Bedrooms
+          </div>
+
+          {/* Bathrooms Tag */}
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            padding: '0.5rem 1rem',
+            background: '#f3f4f6',
+            borderRadius: '8px',
+            fontSize: '0.875rem',
+            color: '#374151',
+            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+          }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+              <line x1="9" y1="3" x2="9" y2="21"></line>
+              <line x1="3" y1="9" x2="21" y2="9"></line>
+            </svg>
+            {property.bathrooms} Bathrooms
+          </div>
+
+          {/* Swimming Pool Tag (if in amenities) */}
+          {(property.showPool ?? property.amenities.some(a => a.toLowerCase().includes('pool'))) && (
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              padding: '0.5rem 1rem',
+              background: '#f3f4f6',
+              borderRadius: '8px',
+              fontSize: '0.875rem',
+              color: '#374151',
+              fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+            }}>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              {property.poolLabel || 'Swimming Pool'}
+            </div>
+          )}
+
+          {/* Guests Tag */}
+          <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            padding: '0.5rem 1rem',
+            background: '#f3f4f6',
+            borderRadius: '8px',
+            fontSize: '0.875rem',
+            color: '#374151',
+            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+          }}>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+              <circle cx="9" cy="7" r="4"></circle>
+              <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+              <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+            </svg>
+            {property.guests ?? '12-25 Guests'}
+          </div>
+
+          {/* Price Tag (only when a price is set) */}
+          {property.price && <div style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '0.5rem',
+            padding: '0.5rem 1rem',
+            background: '#dbeafe',
+            borderRadius: '8px',
+            fontSize: '0.875rem',
+            color: '#1e40af',
+            fontWeight: '600',
+            fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+          }}>
+            {property.price}/night
+          </div>}
+        </div>
       </div>
 
       {/* Image Gallery - New Layout matching the image */}
@@ -794,7 +871,7 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
               transition: 'transform 0.3s ease',
               borderRadius: '12px 0 0 12px',
               overflow: 'hidden',
-              background: '#f8f8f8'
+              background: property.noPhoto ? '#ffffff' : '#f8f8f8'
             }}
             onMouseOver={(e) => {
               e.currentTarget.style.transform = 'scale(1.02)'
@@ -809,7 +886,7 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
               style={{
                 width: '100%',
                 height: '100%',
-                objectFit: 'cover',
+                objectFit: property.noPhoto ? 'contain' : 'cover',
                 objectPosition: 'center'
               }}
             />
@@ -917,7 +994,7 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
                 
                 {/* View photos button in corner */}
                 {property.images.length > 3 && (
-                  <button
+                  <button className="pd-viewphotos"
                     onClick={(e) => {
                       e.stopPropagation();
                       setCurrentImageIndex(0);
@@ -978,7 +1055,7 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
               transition: 'transform 0.3s ease',
               borderRadius: '12px 12px 0 0',
               overflow: 'hidden',
-              background: '#f8f8f8',
+              background: property.noPhoto ? '#ffffff' : '#f8f8f8',
               marginBottom: '0.75rem'
             }}
             onMouseOver={(e) => {
@@ -994,7 +1071,7 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
               style={{
                 width: '100%',
                 height: '100%',
-                objectFit: 'cover',
+                objectFit: property.noPhoto ? 'contain' : 'cover',
                 objectPosition: 'center'
               }}
             />
@@ -1100,7 +1177,7 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
                 
                 {/* View photos button */}
                 {property.images.length > 3 && (
-                  <button
+                  <button className="pd-viewphotos"
                     onClick={(e) => {
                       e.stopPropagation();
                       setCurrentImageIndex(0);
@@ -1249,55 +1326,70 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
               House Rules
             </h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.75rem',
-                fontSize: '0.95rem',
-                color: '#666',
-                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-              }}>
-                <div style={{ color: '#EF4444', fontSize: '1rem' }}>•</div>
-                Government approved ID required for all guests
-              </div>
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.75rem',
-                fontSize: '0.95rem',
-                color: '#666',
-                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-              }}>
-                <div style={{ color: '#EF4444', fontSize: '1rem' }}>•</div>
-                Music limit: Outdoor till 11 PM, Indoor no limit
-              </div>
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.75rem',
-                fontSize: '0.95rem',
-                color: '#666',
-                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-              }}>
-                <div style={{ color: '#EF4444', fontSize: '1rem' }}>•</div>
-                Refundable security deposit may apply
-              </div>
-              <div style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.75rem',
-                fontSize: '0.95rem',
-                color: '#666',
-                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
-              }}>
-                <div style={{ color: '#EF4444', fontSize: '1rem' }}>•</div>
-                Check-in post 2 PM, Check-out before 11 AM
-              </div>
+              {(property.houseRules ?? []).map((rule, i) => (
+                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.95rem', color: '#666', lineHeight: 1.5, textTransform: 'none', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif' }}>
+                  <div style={{ color: '#EF4444', fontSize: '1rem' }}>•</div>
+                  {rule}
+                </div>
+              ))}
             </div>
           </div>
 
+          {/* Availability (left) + Google map (right); stacked on small screens */}
+          <div className="avail-map-row">
+            <AvailabilityCalendar bookedDates={property.bookedDates ?? []} months={2} fill />
+            <div style={{ background: 'white', borderRadius: '12px', padding: '2rem', boxShadow: '0 2px 10px rgba(0, 0, 0, 0.05)', border: '1px solid #f0f0f0', display: 'flex', flexDirection: 'column', boxSizing: 'border-box', fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif', textTransform: 'none' }}>
+              <h2 style={{ fontSize: '1.8rem', color: '#333', margin: '0 0 0.5rem', fontWeight: 600, fontFamily: 'inherit' }}>Location</h2>
+              <p style={{ color: '#666', margin: '0 0 1rem', fontSize: '0.95rem' }}>📍 {property.location || 'Location on request'}</p>
+              {(property.mapQuery || property.location) ? (
+                <>
+                  <iframe title="Map" src={`https://www.google.com/maps?q=${encodeURIComponent(property.mapQuery || property.location)}&output=embed`}
+                    style={{ width: '100%', flex: 1, minHeight: 260, border: 0, borderRadius: 10 }} loading="lazy" referrerPolicy="no-referrer-when-downgrade" />
+                  <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(property.mapQuery || property.location)}`} target="_blank" rel="noopener noreferrer"
+                    style={{ marginTop: 12, fontSize: '0.9rem', color: '#1a73e8', textDecoration: 'none', fontWeight: 500 }}>Open in Google Maps ↗</a>
+                </>
+              ) : <div style={{ flex: 1, minHeight: 200, borderRadius: 10, background: '#f5f5f5', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#999', fontSize: '0.9rem' }}>Map coming soon</div>}
+            </div>
+          </div>
+          <style>{`
+            @media (max-width: 768px) {
+              .pd-back { min-height: 44px !important; padding: 0 16px !important; font-size: 0.9rem !important; border-radius: 999px !important; }
+              .pd-viewphotos { min-height: 40px !important; padding: 0 14px !important; font-size: 0.85rem !important; }
+              #enquiry { scroll-margin-top: 16px; }
+            }
+            .avail-map-row { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 1.5rem; margin-bottom: 2rem; align-items: stretch; }
+            @media (max-width: 900px) { .avail-map-row { grid-template-columns: 1fr; } }
+          `}</style>
+
+          {/* FAQs Section */}
+          {property.faqs && property.faqs.length > 0 && (
+            <div style={{
+              background: 'white',
+              borderRadius: '12px',
+              padding: '2rem',
+              boxShadow: '0 2px 10px rgba(0, 0, 0, 0.05)',
+              border: '1px solid #f0f0f0',
+              marginBottom: '2rem'
+            }}>
+              <h2 style={{
+                fontSize: '1.8rem',
+                color: '#333',
+                marginBottom: '1.5rem',
+                fontWeight: '600',
+                fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+              }}>
+                Frequently Asked Questions
+              </h2>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                {property.faqs.map((faq, index) => (
+                  <FAQItem key={index} question={faq.question} answer={faq.answer} />
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Nearby Areas & Attractions Section */}
-          <div style={{
+          {/* <div style={{
             background: 'white',
             borderRadius: '12px',
             padding: '2rem',
@@ -1312,7 +1404,7 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
               fontWeight: '600',
               fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
             }}>
-              Nearby Areas & Attractions
+           
             </h2>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
               <div style={{
@@ -1338,11 +1430,13 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
                 Advant Navis Business Park Noida Sector 137
               </div>
             </div>
-          </div>
+          </div> */}
+
         </div>
 
         {/* Sidebar - Send Inquiry Form */}
         <div 
+          id="enquiry"
           className="sticky-sidebar"
           style={{
             position: 'sticky',
@@ -1362,7 +1456,7 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
               fontWeight: '600',
               fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
             }}>
-              Send Us a Message
+              {content?.contact?.formTitle ?? 'Send Us a Message'}
             </h3>
             <p style={{
               fontSize: '0.9rem',
@@ -1370,7 +1464,7 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
               marginBottom: '1.5rem',
               fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
             }}>
-              We'd love to hear from you
+              {content?.contact?.formSubtitle ?? "We'd love to hear from you"}
             </p>
 
             {/* Selected Property Info */}
@@ -1402,17 +1496,17 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
                 color: '#666',
                 fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
               }}>
-                {property.location} • Farmhouse
+                {property.location} • {kindLabel(property, content?.stayTypes)}
               </div>
             </div>
 
-            <form onSubmit={handleInquirySubmit} style={{
+            <form onSubmit={handleInquirySubmit} noValidate aria-busy={isSubmitting} style={{
               display: 'flex',
               flexDirection: 'column',
               gap: '1rem'
             }}>
               <div>
-                <label style={{
+                <label htmlFor="enquiry-selectedProperty" style={{
                   display: 'block',
                   fontSize: '0.9rem',
                   fontWeight: '500',
@@ -1421,6 +1515,7 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
                   fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                 }}>Selected Property</label>
                 <input
+                  id="enquiry-selectedProperty"
                   type="text"
                   name="selectedProperty"
                   value={inquiryForm.selectedProperty}
@@ -1441,7 +1536,7 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
               </div>
 
               <div>
-                <label style={{
+                <label htmlFor="enquiry-fullName" style={{
                   display: 'block',
                   fontSize: '0.9rem',
                   fontWeight: '500',
@@ -1450,8 +1545,11 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
                   fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                 }}>Full Name *</label>
                 <input
+                  id="enquiry-fullName"
                   type="text"
                   name="fullName"
+                  aria-invalid={!!fieldErrors.fullName}
+                  aria-describedby={fieldErrors.fullName ? 'enquiry-fullName-error' : undefined}
                   value={inquiryForm.fullName}
                   onChange={handleInquiryChange}
                   required
@@ -1465,10 +1563,13 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
                     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                   }}
                 />
+                {fieldErrors.fullName && (
+                  <div id="enquiry-fullName-error" role="alert" style={errorText}>{fieldErrors.fullName}</div>
+                )}
               </div>
 
               <div>
-                <label style={{
+                <label htmlFor="enquiry-phoneNumber" style={{
                   display: 'block',
                   fontSize: '0.9rem',
                   fontWeight: '500',
@@ -1477,14 +1578,18 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
                   fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                 }}>Phone Number *</label>
                 <input
+                  id="enquiry-phoneNumber"
                   type="tel"
                   name="phoneNumber"
+                  aria-invalid={!!fieldErrors.phoneNumber}
+                  aria-describedby={fieldErrors.phoneNumber ? 'enquiry-phoneNumber-error' : undefined}
                   value={inquiryForm.phoneNumber}
                   onChange={handleInquiryChange}
                   required
                   placeholder="Enter 10-digit phone number"
-                  maxLength={10}
-                  pattern="[0-9]{10}"
+                  maxLength={16}
+                  inputMode="tel"
+                  autoComplete="tel"
                   style={{
                     width: '100%',
                     padding: '0.75rem',
@@ -1494,10 +1599,13 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
                     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                   }}
                 />
+                {fieldErrors.phoneNumber && (
+                  <div id="enquiry-phoneNumber-error" role="alert" style={errorText}>{fieldErrors.phoneNumber}</div>
+                )}
               </div>
 
               <div>
-                <label style={{
+                <label htmlFor="enquiry-email" style={{
                   display: 'block',
                   fontSize: '0.9rem',
                   fontWeight: '500',
@@ -1506,8 +1614,11 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
                   fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                 }}>Email Address *</label>
                 <input
+                  id="enquiry-email"
                   type="email"
                   name="email"
+                  aria-invalid={!!fieldErrors.email}
+                  aria-describedby={fieldErrors.email ? 'enquiry-email-error' : undefined}
                   value={inquiryForm.email}
                   onChange={handleInquiryChange}
                   required
@@ -1521,10 +1632,13 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
                     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                   }}
                 />
+                {fieldErrors.email && (
+                  <div id="enquiry-email-error" role="alert" style={errorText}>{fieldErrors.email}</div>
+                )}
               </div>
 
               <div>
-                <label style={{
+                <label htmlFor="enquiry-numberOfGuests" style={{
                   display: 'block',
                   fontSize: '0.9rem',
                   fontWeight: '500',
@@ -1533,6 +1647,7 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
                   fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                 }}>Number of Guests</label>
                 <select
+                  id="enquiry-numberOfGuests"
                   name="numberOfGuests"
                   value={inquiryForm.numberOfGuests}
                   onChange={handleInquiryChange}
@@ -1542,25 +1657,17 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
                     border: '1px solid #d0d0d0',
                     borderRadius: '6px',
                     fontSize: '0.9rem',
-                    color: inquiryForm.numberOfGuests ? '#333' : '#999',
+                    color: inquiryForm.numberOfGuests ? '#333' : '#6b7280',
                     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                   }}
                 >
                   <option value="">Select guests</option>
-                  <option value="1-5">1-5</option>
-                  <option value="6-8">6-8</option>
-                  <option value="9-12">9-12</option>
-                  <option value="13-17">13-17</option>
-                  <option value="18-25">18-25</option>
-                  <option value="25-30">25-30</option>
-                  <option value="30+">30+</option>
-                  <option value="50+">50+</option>
-                  <option value="100+">100+</option>
+                  {GUEST_OPTIONS.map(g => <option key={g} value={g}>{guestLabel(g)}</option>)}
                 </select>
               </div>
 
               <div>
-                <label style={{
+                <label htmlFor="enquiry-checkInDate" style={{
                   display: 'block',
                   fontSize: '0.9rem',
                   fontWeight: '500',
@@ -1569,12 +1676,16 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
                   fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                 }}>Check-in Date *</label>
                 <input
+                  id="enquiry-checkInDate"
                   type="date"
                   name="checkInDate"
+                  aria-invalid={!!fieldErrors.checkInDate}
+                  aria-describedby={fieldErrors.checkInDate ? 'enquiry-checkInDate-error' : undefined}
                   value={inquiryForm.checkInDate}
                   onChange={handleInquiryChange}
                   required
                   placeholder="dd/mm/yyyy"
+                  min={today}
                   style={{
                     width: '100%',
                     padding: '0.75rem',
@@ -1584,10 +1695,13 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
                     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                   }}
                 />
+                {fieldErrors.checkInDate && (
+                  <div id="enquiry-checkInDate-error" role="alert" style={errorText}>{fieldErrors.checkInDate}</div>
+                )}
               </div>
 
               <div>
-                <label style={{
+                <label htmlFor="enquiry-checkOutDate" style={{
                   display: 'block',
                   fontSize: '0.9rem',
                   fontWeight: '500',
@@ -1596,13 +1710,16 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
                   fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                 }}>Check-out Date *</label>
                 <input
+                  id="enquiry-checkOutDate"
                   type="date"
                   name="checkOutDate"
+                  aria-invalid={!!fieldErrors.checkOutDate}
+                  aria-describedby={fieldErrors.checkOutDate ? 'enquiry-checkOutDate-error' : undefined}
                   value={inquiryForm.checkOutDate}
                   onChange={handleInquiryChange}
                   required
                   placeholder="dd/mm/yyyy"
-                  min={inquiryForm.checkInDate}
+                  min={inquiryForm.checkInDate ? nextDay(inquiryForm.checkInDate) : nextDay(today)}
                   style={{
                     width: '100%',
                     padding: '0.75rem',
@@ -1612,10 +1729,18 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
                     fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                   }}
                 />
+                {fieldErrors.checkOutDate && (
+                  <div id="enquiry-checkOutDate-error" role="alert" style={errorText}>{fieldErrors.checkOutDate}</div>
+                )}
+                {bookedClash.length > 0 && (
+                  <div role="status" style={{ ...errorText, color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: '6px', padding: '0.5rem 0.75rem' }}>
+                    These dates look unavailable (booked: {bookedClash.slice(0, 4).map(fmtDay).join(', ')}{bookedClash.length > 4 ? ` +${bookedClash.length - 4} more` : ''}). You can still send your enquiry and we will suggest the closest free dates.
+                  </div>
+                )}
               </div>
 
               <div>
-                <label style={{
+                <label htmlFor="enquiry-message" style={{
                   display: 'block',
                   fontSize: '0.9rem',
                   fontWeight: '500',
@@ -1624,6 +1749,7 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
                   fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                 }}>Message</label>
                 <textarea
+                  id="enquiry-message"
                   name="message"
                   value={inquiryForm.message}
                   onChange={handleInquiryChange}
@@ -1642,29 +1768,39 @@ export default function PropertyDetails({ propertyId }: PropertyDetailsProps) {
                 />
               </div>
 
+              {sendFailed && (
+                <div role="alert" style={{ ...errorText, marginTop: 0, lineHeight: 1.5 }}>
+                  Sorry, we couldn&apos;t send your message right now. Please try again, or reach us directly: call{' '}
+                  <a href={`tel:${contact.tel}`} style={{ color: '#b91c1c', fontWeight: 600, whiteSpace: 'nowrap' }}>{contact.display}</a>
+                  {' '}or{' '}
+                  <a href={contact.whatsapp} target="_blank" rel="noopener noreferrer" style={{ color: '#b91c1c', fontWeight: 600 }}>WhatsApp us</a>.
+                </div>
+              )}
+
               <button
                 type="submit"
+                disabled={isSubmitting}
                 style={{
                   width: '100%',
-                  background: '#4A5568',
+                  background: isSubmitting ? '#a0aec0' : '#4A5568',
                   color: 'white',
                   padding: '0.875rem 1.5rem',
                   borderRadius: '6px',
                   border: 'none',
                   fontSize: '1rem',
                   fontWeight: '600',
-                  cursor: 'pointer',
+                  cursor: isSubmitting ? 'not-allowed' : 'pointer',
                   transition: 'all 0.3s ease',
                   fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
                 }}
                 onMouseOver={(e) => {
-                  e.currentTarget.style.background = '#2D3748'
+                  if (!isSubmitting) e.currentTarget.style.background = '#2D3748'
                 }}
                 onMouseOut={(e) => {
-                  e.currentTarget.style.background = '#4A5568'
+                  e.currentTarget.style.background = isSubmitting ? '#a0aec0' : '#4A5568'
                 }}
               >
-                Send Us a Message
+                {isSubmitting ? 'Sending…' : (content?.contact?.buttonText ?? 'Send Us a Message')}
               </button>
             </form>
           </div>

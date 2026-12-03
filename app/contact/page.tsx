@@ -1,5 +1,6 @@
 'use client'
 
+import HeroBackdrop from '@/app/components/HeroBackdrop'
 import React, { useState } from 'react'
 import Navigation from '@/app/components/Navigation'
 import Footer from '@/app/components/Footer'
@@ -683,13 +684,14 @@ export default function ContactPage() {
         padding: 'clamp(3rem, 8vw, 6rem) 0',
         position: 'relative',
         overflow: 'hidden',
-        backgroundColor: 'var(--color-sage-dark)',
-        background: 'linear-gradient(135deg, var(--color-sage-dark) 0%, var(--color-sage) 100%)',
-        minHeight: 'clamp(250px, 35vh, 350px)',
+        backgroundColor: '#1f3d2b',
+        minHeight: 'clamp(300px, 42vh, 420px)',
+        paddingBottom: 'clamp(5rem, 10vw, 7rem)',
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center'
       }}>
+        <HeroBackdrop />
         <div className="contact-hero-container" style={{
           maxWidth: '1200px',
           margin: '0 auto',
@@ -739,7 +741,8 @@ export default function ContactPage() {
         padding: '0',
         position: 'relative',
         marginTop: '-80px',
-        marginBottom: '4rem',
+        paddingBottom: '2.5rem',
+        background: 'linear-gradient(to bottom, transparent 80px, var(--color-cream-section) 80px)',
         zIndex: 10
       }}>
         <div style={{
@@ -749,9 +752,9 @@ export default function ContactPage() {
         }}>
           <form onSubmit={handleBookingSearch} style={{
             background: 'var(--color-card)',
-            borderRadius: '12px',
-            border: '3px solid var(--color-accent)',
-            boxShadow: '0 20px 60px rgba(45, 42, 38, 0.12)',
+            borderRadius: '18px',
+            border: '1px solid rgba(255,255,255,0.6)',
+            boxShadow: '0 24px 60px rgba(20, 40, 28, 0.25)',
             overflow: 'hidden',
             display: 'flex',
             flexDirection: 'row',
@@ -1071,7 +1074,7 @@ export default function ContactPage() {
                 style={{
                   padding: '0.75rem 3.25rem',
                   minWidth: '120px',
-                  background: 'var(--color-accent)',
+                  background: '#1f3d2b',
                   color: '#ffffff',
                   border: 'none',
                   borderRadius: '0',
@@ -1087,10 +1090,10 @@ export default function ContactPage() {
                   justifyContent: 'center'
                 }}
                 onMouseOver={(e) => {
-                  e.currentTarget.style.background = 'var(--color-accent-hover)'
+                  e.currentTarget.style.background = '#2a5139'
                 }}
                 onMouseOut={(e) => {
-                  e.currentTarget.style.background = 'var(--color-accent)'
+                  e.currentTarget.style.background = '#1f3d2b'
                 }}
               >
                 Search
@@ -1102,7 +1105,7 @@ export default function ContactPage() {
 
       {/* Contact Form Section */}
       <section style={{
-        padding: '4rem 0',
+        padding: '2rem 0 4rem',
         background: 'var(--color-cream-section)'
       }}>
         <div style={{

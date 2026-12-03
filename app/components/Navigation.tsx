@@ -24,7 +24,7 @@ const Navigation = ({}: NavigationProps) => {
 
   const navItems = [
     // { name: 'Blogs', href: '#blogs' },
-    // { name: 'Farmhouse', href: '/farmhouse' },`
+    { name: 'Farmhouse', href: '/farmhouse' },
     { name: 'Call us - +91 7903962473', href: '/contact' },
     
   ]
